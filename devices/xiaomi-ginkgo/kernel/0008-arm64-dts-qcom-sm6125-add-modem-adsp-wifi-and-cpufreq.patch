@@ -137,7 +137,7 @@ index 99a9a06..9cf6d3d 100644
  	};
  
  	smem: smem {
-@@ -1259,6 +1322,119 @@ sram@4690000 {
+@@ -1259,6 +1322,111 @@ sram@4690000 {
  			reg = <0x0 0x04690000 0x0 0x10000>;
  		};
  
@@ -156,8 +156,7 @@ index 99a9a06..9cf6d3d 100644
 +			memory-region = <&adsp_pil_mem>;
 +			qcom,smem-states = <&adsp_smp2p_out 0>;
 +			qcom,smem-state-names = "stop";
-+			firmware-name = "qcom/sm6125/xiaomi/ginkgo/adsp.mdt";
-+			status = "okay";
++			status = "disabled";
 +
 +			glink-edge {
 +				interrupts = <GIC_SPI 391 IRQ_TYPE_EDGE_RISING>;
@@ -205,8 +204,7 @@ index 99a9a06..9cf6d3d 100644
 +			memory-region = <&modem_mem>;
 +			qcom,smem-states = <&mpss_smp2p_out 0>;
 +			qcom,smem-state-names = "stop";
-+			firmware-name = "qcom/sm6125/xiaomi/ginkgo/modem.mdt";
-+			status = "okay";
++			status = "disabled";
 +
 +			glink-edge {
 +				interrupts = <GIC_SPI 68 IRQ_TYPE_EDGE_RISING>;
@@ -234,13 +232,7 @@ index 99a9a06..9cf6d3d 100644
 +				     <GIC_SPI 368 IRQ_TYPE_LEVEL_HIGH>,
 +				     <GIC_SPI 369 IRQ_TYPE_LEVEL_HIGH>;
 +			iommus = <&apps_smmu 0x80 0x1>;
-+			vdd-0.8-cx-mx-supply = <&vreg_l8a>;
-+			vdd-1.8-xo-supply = <&vreg_l16a>;
-+			vdd-1.3-rfa-supply = <&vreg_l17a>;
-+			vdd-3.3-ch0-supply = <&vreg_l23a>;
-+			vdd-3.3-ch1-supply = <&vreg_l23a>;
-+			qcom,calibration-variant = "Xiaomi_ginkgo";
-+			status = "okay";
++			status = "disabled";
 +		};
 +
 +		cpufreq_hw: cpufreq@f521000 {
