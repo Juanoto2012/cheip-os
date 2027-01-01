@@ -23,13 +23,15 @@ DEST="$APORTS/device/testing"
 rm -rf "$DEST/$DEV"
 cp -r "$HERE/$DEV" "$DEST/$DEV"
 
-# 2. Kernel package: APKBUILD, config fragment and the numbered patch series.
+# 2. Kernel package: APKBUILD, base SM61x5 config, Cheip fragment and the
+#    numbered patch series.
 rm -rf "$DEST/$KERN"
 cp -r "$HERE/pmaports/$KERN" "$DEST/$KERN"
+cp "$HERE/kernel/config-nura-qcom-sm61x5.aarch64" "$DEST/$KERN/"
 cp "$HERE/kernel/config-xiaomi-ginkgo.fragment" "$DEST/$KERN/"
 cp "$HERE"/kernel/*.patch "$DEST/$KERN/"
 
-# 3. Cheip OS device package (shell.env, udev rule, service enablement).
+# 3. Cheip OS device package (shell.env, udev rule, firmware/OpenRC services).
 mkdir -p "$APORTS/cheip"
 rm -rf "$APORTS/cheip/$CHIP"
 cp -r "$HERE/pkg" "$APORTS/cheip/$CHIP"

@@ -36,5 +36,5 @@ deviceinfo_flash_fastboot_partition_rootfs="userdata"
 deviceinfo_flash_kernel_on_update="true"
 deviceinfo_initfs_compression="gzip"
 
-# zram-init: zram is built in (CONFIG_ZRAM=y) with LZO and zstd
-deviceinfo_zram_swap_algo="lzo-rle"
+# zram-init: zram is built in (CONFIG_ZRAM=y), default compressor zstd
+deviceinfo_zram_swap_algo="zstd"

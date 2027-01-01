@@ -1,0 +1,32 @@
+#!/sbin/openrc-run
+# Boot the modem (MPSS) and ADSP remoteprocs once rmtfs and tqftpserv serve
+# them. Never stop them on shutdown: stopping MPSS under a live ath10k or
+# modem link can hard-lock the SM6125 (Android does not stop them either).
+description="Start the SM6125 modem (MPSS) and ADSP remoteprocs"
+
+depend() {
+	need ginkgo-firmware
+	after ginkgo-rmtfs ginkgo-tqftpserv
+}
+
+start() {
+	ebegin "Starting the SM6125 modem and ADSP"
+	sleep 2
+	for r in /sys/class/remoteproc/remoteproc*; do
+		[ -r "$r/name" ] || continue
+		name=$(cat "$r/name")
+		state=$(cat "$r/state" 2>/dev/null || echo unknown)
+		case "$name" in
+		modem|adsp)
+			if [ "$state" = "offline" ]; then
+				echo start > "$r/state" 2>/dev/null || true
+			fi
+			;;
+		esac
+	done
+	eend 0
+}
+
+stop() {
+	return 0
+}

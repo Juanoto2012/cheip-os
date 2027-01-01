@@ -1,0 +1,19 @@
+#!/sbin/openrc-run
+# Copies the phone's own firmware from its stock partitions on every boot
+# (no-op once the files exist). Runs before the modem and Wi-Fi services.
+description="Copy Xiaomi Redmi Note 8 firmware from the stock partitions"
+
+depend() {
+	need localmount
+	before ginkgo-tqftpserv ginkgo-rmtfs ginkgo-modem
+}
+
+start() {
+	ebegin "Extracting Xiaomi Redmi Note 8 firmware from the stock partitions"
+	/usr/libexec/cheip/ginkgo-firmware
+	eend $?
+}
+
+stop() {
+	return 0
+}

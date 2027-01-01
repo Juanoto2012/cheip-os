@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+# QRTR TFTP service: serves wlanmdsp.mbn and other files to the modem/ADSP.
+description="QRTR TFTP service for the SM6125 modem"
+
+command="/usr/sbin/tqftpserv"
+command_background="true"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+	need ginkgo-firmware
+	before ginkgo-rmtfs ginkgo-modem
+}
+
+stop() {
+	# Never stop the remote processor: the modem/Wi-Fi stay up until poweroff.
+	start-stop-daemon --stop --quiet --pidfile "$pidfile" || true
+	rm -f "$pidfile"
+}

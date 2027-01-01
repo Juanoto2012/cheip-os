@@ -10,37 +10,50 @@ index 6f33c4e..29f12dd 100644
  dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-laurel-sprout.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-willow.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+diff --git a/arch/arm64/boot/dts/qcom/pmi632.dtsi b/arch/arm64/boot/dts/qcom/pmi632.dtsi
+index b0ed350..dc8f951 100644
+--- a/arch/arm64/boot/dts/qcom/pmi632.dtsi
++++ b/arch/arm64/boot/dts/qcom/pmi632.dtsi
+@@ -50,6 +50,11 @@ pmi632_vbus: usb-vbus-regulator@1100 {
+ 			status = "disabled";
+ 		};
+ 
++		qgauge@4800 {
++			compatible = "qcom,pmi632-qg";
++			reg = <0x4800>;
++		};
++
+ 		pmi632_typec: typec@1500 {
+ 			compatible = "qcom,pmi632-typec";
+ 			reg = <0x1500>;
 diff --git a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
-index 7eecd9d..e0f6ceb 100644
+index 59042a5..3f9b8e4 100644
 --- a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
-@@ -81,6 +81,22 @@
- 		};
- 	};
- 
-+	panel_vddpos: regulator-panel-vddpos {
-+		compatible = "regulator-fixed";
-+		regulator-name = "panel-vddpos";
-+		regulator-min-microvolt = <5400000>;
-+		regulator-max-microvolt = <5400000>;
-+		regulator-always-on;
-+	};
-+
-+	panel_vddneg: regulator-panel-vddneg {
-+		compatible = "regulator-fixed";
-+		regulator-name = "panel-vddneg";
-+		regulator-min-microvolt = <5400000>;
-+		regulator-max-microvolt = <5400000>;
-+		regulator-always-on;
-+	};
-+
- 	gpio-keys {
- 		compatible = "gpio-keys";
- 
-@@ -311,3 +327,32 @@
- &usb3 {
- 	status = "okay";
+@@ -369,3 +369,69 @@ &usb3 {
+ &usb_dwc3_hs {
+ 	remote-endpoint = <&pmi632_hs_in>;
  };
++
++&adreno_smmu {
++	status = "okay";
++};
++
++&dispcc {
++	status = "okay";
++};
++
++&gmu_wrapper {
++	status = "okay";
++};
++
++&gpu {
++	status = "okay";
++};
++
++&gpucc {
++	status = "okay";
++};
 +
 +&mdss {
 +	status = "okay";
@@ -51,12 +64,8 @@ index 7eecd9d..e0f6ceb 100644
 +	status = "okay";
 +
 +	ginkgo_panel: panel@0 {
-+		compatible = "tianma,ginkgo-fhd-video", "novatek,nt36672a";
++		compatible = "xiaomi,ginkgo-tianma-nt36672a";
 +		reg = <0>;
-+
-+		vddio-supply = <&vreg_l9a>;
-+		vddpos-supply = <&panel_vddpos>;
-+		vddneg-supply = <&panel_vddneg>;
 +		reset-gpios = <&tlmm 90 GPIO_ACTIVE_LOW>;
 +
 +		port {
@@ -67,19 +76,41 @@ index 7eecd9d..e0f6ceb 100644
 +	};
 +};
 +
++&mdss_dsi0_out {
++	data-lanes = <0 1 2 3>;
++	remote-endpoint = <&panel_in>;
++};
++
 +&mdss_dsi0_phy {
 +	status = "okay";
 +};
++
++&spi2 {
++	pinctrl-1 = <&qup_spi2_default>;
++	/delete-property/ dmas;
++	/delete-property/ dma-names;
++	status = "okay";
++
++	touchscreen@0 {
++		compatible = "novatek,NVT-ts-spi";
++		reg = <0>;
++		spi-max-frequency = <8000000>;
++		novatek,irq-gpio = <&tlmm 88 0>;
++		novatek,swrst-n8-addr = <0x03f0fe>;
++		novatek,spi-rd-fast-addr = <0x03f310>;
++	};
++};
 diff --git a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-huaxing.dts b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-huaxing.dts
 new file mode 100644
-index 0000000..2c5cdd3
+index 0000000..611db06
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-huaxing.dts
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,23 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Xiaomi Redmi Note 8 (ginkgo) with the Huaxing (CSOT) FT8719 panel.
-+ * Uses the same board DTS; only the DSI panel compatible changes.
++ * Uses the same board DTS; only the DSI panel compatible changes and the
++ * Novatek SPI touch controller (Tianma SKU only) is disabled.
 + */
 +
 +#include "sm6125-xiaomi-ginkgo.dts"
@@ -91,4 +122,10 @@ index 0000000..2c5cdd3
 +
 +&ginkgo_panel {
 +	compatible = "huaxing,ginkgo-ft8719";
++};
++
++&spi2 {
++	touchscreen@0 {
++		status = "disabled";
++	};
 +};

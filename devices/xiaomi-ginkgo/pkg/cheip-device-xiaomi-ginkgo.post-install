@@ -2,8 +2,16 @@
 # cheip-firmware is for the Lumia (MSM8x26): it stops the adsp remoteproc
 # until its Wi-Fi core is up. On SM6125 it is not needed.
 rc-update del cheip-firmware default >/dev/null 2>&1
-# Network debug and the packages the port uses day to day.
-for s in sshd zram-init waydroid-container; do
+# postmarketOS UI's UIM selection assumes its own ModemManager setup; the
+# ginkgo services extract firmware and start rmtfs/tqftpserv/modem themselves.
+rc-update del msm-modem-uim-selection default >/dev/null 2>&1
+rm -f /etc/runlevels/default/msm-modem-uim-selection
+# Keep SSH and the port services on boot.
+for s in dbus polkit networkmanager modemmanager bluetooth bluealsa iio-sensor-proxy \
+	sshd zram-init waydroid-container cheip-shell cheip-usb cheip-bootcheck \
+	ginkgo-firmware ginkgo-tqftpserv ginkgo-rmtfs ginkgo-modem; do
 	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1
 done
+# The shell owns the screen; no text console on tty1.
+sed -i 's/^tty1::/#tty1::/' /etc/inittab 2>/dev/null || true
 exit 0

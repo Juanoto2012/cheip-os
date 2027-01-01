@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+# Qualcomm remotefs service: serves modemst1/modemst2/fsg to the modem.
+description="Qualcomm remotefs service (modemst1/modemst2/fsg)"
+
+command="/usr/sbin/rmtfs"
+# -P: do not stop the modem on exit; -s: run as a service.
+command_args="-P -s"
+command_background="true"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+	need ginkgo-firmware
+	after ginkgo-tqftpserv
+	before ginkgo-modem
+}
+
+stop() {
+	start-stop-daemon --stop --quiet --pidfile "$pidfile" || true
+	rm -f "$pidfile"
+}
