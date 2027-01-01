@@ -1,0 +1,7 @@
+#!/bin/sh
+# Same as post-install: keep the services enabled after an update.
+rc-update del cheip-firmware default >/dev/null 2>&1
+for s in sshd zram-init waydroid-container; do
+	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1
+done
+exit 0

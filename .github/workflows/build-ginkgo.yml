@@ -1,0 +1,240 @@
+# Builds Cheip OS images for the Xiaomi Redmi Note 8 (xiaomi-ginkgo, SM6125)
+# and, for tests on a PC, a generic x86_64 image.
+#
+# Runs on a push to port/xiaomi-ginkgo and by hand (Actions, Build ginkgo,
+# Run workflow). Artifacts: boot.img + xiaomi-ginkgo.img (and rootfs.img) for
+# the phone; rootfs.img for generic-x86_64.
+name: Build ginkgo
+
+on:
+  push:
+    branches: [port/xiaomi-ginkgo]
+    paths:
+      - "devices/xiaomi-ginkgo/**"
+      - ".github/workflows/build-ginkgo.yml"
+      - "packaging/**"
+      - "scripts/**"
+      - "shell/**"
+      - "system/**"
+      - "tools/**"
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Image to build"
+        type: choice
+        default: xiaomi-ginkgo
+        options:
+          - xiaomi-ginkgo
+          - generic-x86_64
+
+permissions:
+  contents: read
+
+env:
+  CHEIP_APK_KEY: ${{ secrets.CHEIP_APK_KEY }}
+  # same first password as the other images: the phone asks to change it
+  PMOS_PASSWORD: "147147"
+  TARGET: ${{ inputs.device || 'xiaomi-ginkgo' }}
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Target
+        run: |
+          case "$TARGET" in
+            xiaomi-ginkgo)
+              echo "DEV=xiaomi-ginkgo" >> "$GITHUB_ENV"
+              echo "PMDEV=xiaomi-ginkgo" >> "$GITHUB_ENV"
+              echo "ARCH=aarch64" >> "$GITHUB_ENV"
+              ;;
+            generic-x86_64)
+              echo "DEV=generic-x86_64" >> "$GITHUB_ENV"
+              echo "PMDEV=generic-x86_64" >> "$GITHUB_ENV"
+              echo "ARCH=x86_64" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::unknown target $TARGET"
+              exit 1
+              ;;
+          esac
+
+      - name: Version
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD packaging/postmarketos-ui-cheip/APKBUILD
+
+      # --- Rust cargo cache (shell cross-build for aarch64) ---
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            shell/target
+          key: cargo-${{ runner.os }}-aarch64-${{ hashFiles('shell/Cargo.lock', 'shell/Cargo.toml') }}
+          restore-keys: cargo-${{ runner.os }}-aarch64-
+
+      - name: Alpine edge aarch64 sysroot
+        if: env.DEV == 'xiaomi-ginkgo'
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ env.DEV == 'xiaomi-ginkgo' && 'aarch64-unknown-linux-musl' || 'x86_64-unknown-linux-gnu' }}
+
+      - name: Build the shell for aarch64
+        if: env.DEV == 'xiaomi-ginkgo'
+        env:
+          CHEIP_ARCH: aarch64
+          CHEIP_FEATURES: device-skia
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          mkdir -p prebuilt
+          sh scripts/cross-shell.sh sysroot prebuilt/cheip-shell-aarch64 strip
+
+      - name: pmbootstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx xz-utils
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          sudo modprobe loop || true
+          yes "" | pmbootstrap init || true
+          pmbootstrap config user cheip
+          pmbootstrap config hostname cheip-os
+          pmbootstrap config device "$PMDEV"
+          pmbootstrap config ui cheip
+          WORK="$(pmbootstrap config work)"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+
+      # --- ccache, pmbootstrap distfiles (kernel tarball) and sccache ---
+      - name: Cache ccache and pmbootstrap downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/var/pmbootstrap/cache_distfiles
+            ~/.local/var/pmbootstrap/cache_ccache_aarch64
+            ~/.local/var/pmbootstrap/cache_ccache_x86_64
+            ~/.local/var/pmbootstrap/cache_sccache
+          key: pmb-${{ runner.os }}-${{ env.DEV }}-${{ hashFiles('devices/xiaomi-ginkgo/pmaports/linux-xiaomi-ginkgo/APKBUILD', 'devices/xiaomi-ginkgo/kernel/**') }}
+          restore-keys: |
+            pmb-${{ runner.os }}-${{ env.DEV }}-
+            pmb-${{ runner.os }}-
+
+      - name: Cache permissions
+        run: |
+          for d in "$WORK"/cache_ccache_aarch64 "$WORK"/cache_ccache_x86_64 "$WORK"/cache_sccache; do
+            [ -d "$d" ] && sudo chown -R 12345:12345 "$d" && sudo du -sh "$d" || true
+          done
+          mkdir -p "$WORK/cache_distfiles"
+          true
+
+      - name: Signing key
+        run: |
+          mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
+          if [ -z "$CHEIP_APK_KEY" ]; then
+            echo "::warning::CHEIP_APK_KEY missing: throwaway key"
+            openssl genrsa -out /tmp/tmp.rsa 2048
+            openssl rsa -in /tmp/tmp.rsa -pubout -out keys/cheip-os.rsa.pub
+            CHEIP_APK_KEY="$(cat /tmp/tmp.rsa)"
+          fi
+          printf '%s\n' "$CHEIP_APK_KEY" > "$WORK/config_abuild/cheip-os.rsa"
+          cp keys/cheip-os.rsa.pub "$WORK/config_abuild/cheip-os.rsa.pub"
+          cp keys/cheip-os.rsa.pub "$WORK/config_apk_keys/cheip-os.rsa.pub"
+          echo 'PACKAGER_PRIVKEY="/home/pmos/.abuild/cheip-os.rsa"' > "$WORK/config_abuild/abuild.conf"
+          chmod 600 "$WORK/config_abuild/cheip-os.rsa"
+          sudo chown -R 12345:12345 "$WORK/config_abuild"
+
+      - name: Cheip OS packages in pmaports
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          mkdir -p "$APORTS/cheip"
+          cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
+          # the shell for aarch64 is prebuilt; generic x86_64 builds it in the chroot
+          (cd shell && cargo metadata --format-version 1 > /dev/null)
+          if [ "$DEV" = xiaomi-ginkgo ]; then
+            chmod 755 prebuilt/cheip-shell-aarch64 && git add -f prebuilt/cheip-shell-aarch64
+          fi
+          git add -A
+          git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qm "release $VER" || true
+          git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
+          cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
+          for pk in cheip-shell postmarketos-ui-cheip; do
+            pmbootstrap checksum "$pk" || { sleep 30; pmbootstrap checksum "$pk"; }
+          done
+          pmbootstrap build --arch "$ARCH" cheip-shell postmarketos-ui-cheip || {
+            sleep 60
+            pmbootstrap build --arch "$ARCH" cheip-shell postmarketos-ui-cheip
+          } || { tail -n 120 "$WORK/log.txt"; exit 1; }
+
+      - name: Kernel and device package (xiaomi-ginkgo)
+        if: env.DEV == 'xiaomi-ginkgo'
+        run: |
+          sh devices/xiaomi-ginkgo/build.sh "$APORTS" "$PWD" || { tail -n 150 "$WORK/log.txt"; exit 1; }
+
+      - name: Build image
+        run: |
+          set -x
+          mkdir -p out
+          if [ "$DEV" = xiaomi-ginkgo ]; then
+            pmbootstrap config device xiaomi-ginkgo
+            pmbootstrap config ui cheip
+            pmbootstrap -y install --zap --password "$PMOS_PASSWORD" --add cheip-device-xiaomi-ginkgo || { tail -n 150 "$WORK/log.txt"; exit 1; }
+            EXP=$(mktemp -d)
+            pmbootstrap export "$EXP"
+            cp -L "$EXP/boot.img" out/boot.img
+            cp -L "$EXP/xiaomi-ginkgo.img" out/xiaomi-ginkgo.img
+            cp -L out/xiaomi-ginkgo.img out/rootfs.img
+          else
+            pmbootstrap config device generic-x86_64
+            pmbootstrap config ui cheip
+            pmbootstrap -y install --zap --password "$PMOS_PASSWORD" || { tail -n 150 "$WORK/log.txt"; exit 1; }
+            EXP=$(mktemp -d)
+            pmbootstrap export "$EXP"
+            IMG="$(ls "$EXP"/*.img | head -n 1)"
+            cp -L "$IMG" out/rootfs.img
+            [ -f "$EXP/boot.img" ] && cp -L "$EXP/boot.img" out/boot.img
+          fi
+          ls -lh out
+
+      - name: Upload boot.img and rootfs (xiaomi-ginkgo)
+        if: env.DEV == 'xiaomi-ginkgo'
+        uses: actions/upload-artifact@v4
+        with:
+          name: xiaomi-ginkgo-images
+          path: |
+            out/boot.img
+            out/xiaomi-ginkgo.img
+            out/rootfs.img
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload rootfs (generic-x86_64)
+        if: env.DEV == 'generic-x86_64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: generic-x86_64-rootfs
+          path: out/rootfs.img
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload boot.img (generic-x86_64, when present)
+        if: env.DEV == 'generic-x86_64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: generic-x86_64-boot
+          path: out/boot.img
+          retention-days: 14
+          if-no-files-found: ignore

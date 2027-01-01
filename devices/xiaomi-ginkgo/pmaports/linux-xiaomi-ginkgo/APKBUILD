@@ -1,0 +1,74 @@
+# Cheip OS kernel for the Xiaomi Redmi Note 8 (ginkgo, SM6125).
+# Base: mainline Linux 7.2.3 (kernel.org) with the sm6125-xiaomi-ginkgo DTS,
+# the Android Binder / Waydroid config fragment and the panel patches in
+# devices/xiaomi-ginkgo/kernel/ (copied next to this file by build.sh).
+maintainer="Juanoto2012 <Juanoto2012@users.noreply.github.com>"
+pkgname=linux-xiaomi-ginkgo
+pkgver=7.2.3
+pkgrel=0
+pkgdesc="Mainline Linux 7.2.3 for Xiaomi Redmi Note 8 (SM6125) with Waydroid support"
+arch="aarch64"
+_carch="arm64"
+url="https://www.kernel.org"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+makedepends="
+	bash
+	bc
+	bison
+	clang
+	dtc
+	elfutils-dev
+	flex
+	gmp-dev
+	linux-headers
+	lld
+	llvm
+	mpc1-dev
+	mpfr-dev
+	openssl-dev
+	pahole
+	perl
+	postmarketos-installkernel
+	python3
+	xz
+	zstd
+"
+_config="config-xiaomi-ginkgo.$arch"
+source="
+	https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$pkgver.tar.xz
+	$_config
+	0001-drm-panel-novatek-nt36672a-add-xiaomi-ginkgo-tianma.patch
+	0002-drm-panel-add-huaxing-ft8719-for-xiaomi-ginkgo.patch
+	0003-arm64-dts-qcom-add-ginkgo-display-and-huaxing-panel.patch
+"
+builddir="$srcdir/linux-$pkgver"
+
+prepare() {
+	default_prepare
+	# arm64 defconfig + the Cheip OS fragment (Binder, binderfs, memfd, zram,
+	# DRM/MSM, the Tianma NT36672A and Huaxing FT8719 panel drivers).
+	make ARCH="$_carch" LLVM=1 defconfig
+	scripts/kconfig/merge_config.sh -m -O . .config "$srcdir/$_config"
+	make ARCH="$_carch" LLVM=1 olddefconfig
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 KBUILD_BUILD_VERSION="$((pkgrel + 1))-xiaomi-ginkgo"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+	make zinstall modules_install dtbs_install \
+		ARCH="$_carch" LLVM=1 \
+		INSTALL_PATH="$pkgdir"/boot \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/xiaomi-ginkgo/kernel.release
+}
+
+sha512sums="SKIP"

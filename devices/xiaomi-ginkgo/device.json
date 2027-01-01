@@ -1,0 +1,32 @@
+{
+  "name": "Xiaomi Redmi Note 8",
+  "codename": "xiaomi-ginkgo",
+  "arch": "aarch64",
+  "chip": "Snapdragon 665 (SM6125)",
+  "ram": "3/4 GB",
+  "pmos_device": "xiaomi-ginkgo",
+  "status": "port",
+  "maintainer": "Juanoto2012",
+  "works": [
+    "usb",
+    "storage"
+  ],
+  "missing": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "camera",
+    "modem",
+    "calls",
+    "sms",
+    "mobile-data",
+    "sensors",
+    "suspend",
+    "fingerprint"
+  ],
+  "install": "fastboot",
+  "notes": "SM6125 (Snapdragon 665), 3/4 GB RAM, Adreno 610 (Freedreno/Mesa on Wayland), 1080x2340 IPS LCD with DSI Tianma NT36672A or Huaxing FT8719 panels, eMMC + microSD, single boot partition (no A/B). Mainline Linux 7.2.3 with the xiaomi-ginkgo config fragment and panel patches in kernel/. Kernel enables Android Binder (binderfs), memfd and zram for Waydroid. Device package adds waydroid, zram-init, openssh; cheip-web ships in cheip-shell. Bring-up status: kernel, boot image and rootfs build are automated; hardware bring-up (display, touch, Wi-Fi, audio, modem) is not verified on a phone yet."
+}

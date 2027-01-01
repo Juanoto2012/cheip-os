@@ -1,0 +1,9 @@
+#!/bin/sh
+# cheip-firmware is for the Lumia (MSM8x26): it stops the adsp remoteproc
+# until its Wi-Fi core is up. On SM6125 it is not needed.
+rc-update del cheip-firmware default >/dev/null 2>&1
+# Network debug and the packages the port uses day to day.
+for s in sshd zram-init waydroid-container; do
+	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1
+done
+exit 0

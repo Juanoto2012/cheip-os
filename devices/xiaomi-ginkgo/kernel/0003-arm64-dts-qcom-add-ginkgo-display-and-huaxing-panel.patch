@@ -1,0 +1,94 @@
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 6f33c4e..29f12dd 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -340,6 +340,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-fxtec-pro1x.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115p-lenovo-j606f.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-sony-xperia-seine-pdx201.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-ginkgo.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-ginkgo-huaxing.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-laurel-sprout.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-willow.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6350-sony-xperia-lena-pdx213.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
+index 7eecd9d..e0f6ceb 100644
+--- a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
+@@ -81,6 +81,22 @@
+ 		};
+ 	};
+ 
++	panel_vddpos: regulator-panel-vddpos {
++		compatible = "regulator-fixed";
++		regulator-name = "panel-vddpos";
++		regulator-min-microvolt = <5400000>;
++		regulator-max-microvolt = <5400000>;
++		regulator-always-on;
++	};
++
++	panel_vddneg: regulator-panel-vddneg {
++		compatible = "regulator-fixed";
++		regulator-name = "panel-vddneg";
++		regulator-min-microvolt = <5400000>;
++		regulator-max-microvolt = <5400000>;
++		regulator-always-on;
++	};
++
+ 	gpio-keys {
+ 		compatible = "gpio-keys";
+ 
+@@ -311,3 +327,32 @@
+ &usb3 {
+ 	status = "okay";
+ };
++
++&mdss {
++	status = "okay";
++};
++
++&mdss_dsi0 {
++	vdda-supply = <&vreg_l18a>;
++	status = "okay";
++
++	ginkgo_panel: panel@0 {
++		compatible = "tianma,ginkgo-fhd-video", "novatek,nt36672a";
++		reg = <0>;
++
++		vddio-supply = <&vreg_l9a>;
++		vddpos-supply = <&panel_vddpos>;
++		vddneg-supply = <&panel_vddneg>;
++		reset-gpios = <&tlmm 90 GPIO_ACTIVE_LOW>;
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&mdss_dsi0_out>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_phy {
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-huaxing.dts b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-huaxing.dts
+new file mode 100644
+index 0000000..2c5cdd3
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-huaxing.dts
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Xiaomi Redmi Note 8 (ginkgo) with the Huaxing (CSOT) FT8719 panel.
++ * Uses the same board DTS; only the DSI panel compatible changes.
++ */
++
++#include "sm6125-xiaomi-ginkgo.dts"
++
++/ {
++	model = "Xiaomi Redmi Note 8 (Huaxing FT8719)";
++	compatible = "xiaomi,ginkgo-huaxing", "xiaomi,ginkgo", "qcom,sm6125";
++};
++
++&ginkgo_panel {
++	compatible = "huaxing,ginkgo-ft8719";
++};

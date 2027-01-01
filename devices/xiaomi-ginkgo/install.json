@@ -1,0 +1,87 @@
+{
+  "_": "Install steps for the Xiaomi Redmi Note 8 (ginkgo). The bootloader starts the boot image directly; Cheip OS goes to userdata. Android is replaced.",
+  "methods": {
+    "fastboot": {
+      "name": {
+        "en": "Install to the internal memory (fastboot)",
+        "it": "Installa nella memoria interna (fastboot)"
+      },
+      "summary": {
+        "en": "Replaces Android. The boot image goes to boot and Cheip OS to the userdata partition.",
+        "it": "Sostituisce Android. L'immagine di boot va nella partizione boot, Cheip OS nella partizione userdata."
+      },
+      "requirements": {
+        "en": [
+          "Xiaomi Redmi Note 8 (ginkgo). Not the Redmi Note 8T (willow)",
+          "The bootloader unlocked with Mi Unlock",
+          "A USB data cable and fastboot on the computer",
+          "Battery charged to at least 50%",
+          "A backup: everything on the phone is erased"
+        ],
+        "it": [
+          "Xiaomi Redmi Note 8 (ginkgo). Non il Redmi Note 8T (willow)",
+          "Bootloader sbloccato con Mi Unlock",
+          "Un cavo USB dati e fastboot sul computer",
+          "Batteria carica almeno al 50%",
+          "Un backup: tutto quello che c'è sul telefono viene cancellato"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Start fastboot",
+            "it": "Avvia fastboot"
+          },
+          "body": {
+            "en": "With the phone off, hold Volume Down + Power until FASTBOOT appears. Connect the cable.",
+            "it": "A telefono spento, tieni premuti Volume Giù + Accensione finché compare FASTBOOT. Collega il cavo."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the boot image",
+            "it": "Scrivi l'immagine di boot"
+          },
+          "body": {
+            "en": "fastboot flash boot boot.img. Never write to the modem, persist or bootloader partitions.",
+            "it": "fastboot flash boot boot.img. Non scrivere mai nelle partizioni modem, persist o bootloader."
+          }
+        },
+        {
+          "title": {
+            "en": "Write Cheip OS to userdata",
+            "it": "Scrivi Cheip OS in userdata"
+          },
+          "body": {
+            "en": "fastboot flash userdata xiaomi-ginkgo.img. A few minutes. Do not write to any other partition.",
+            "it": "fastboot flash userdata xiaomi-ginkgo.img. Qualche minuto. Non scrivere in nessun'altra partizione."
+          }
+        },
+        {
+          "title": {
+            "en": "Restart",
+            "it": "Riavvia"
+          },
+          "body": {
+            "en": "fastboot reboot.",
+            "it": "fastboot reboot."
+          }
+        }
+      ],
+      "flash": [
+        {
+          "partition": "boot",
+          "file": "boot.img"
+        },
+        {
+          "partition": "userdata",
+          "file": "xiaomi-ginkgo.img"
+        }
+      ],
+      "revert": {
+        "en": "Start fastboot (Volume Down + Power) and flash a stock MIUI fastboot ROM.",
+        "it": "Avvia fastboot (Volume Giù + Accensione) e installa una ROM fastboot MIUI stock."
+      }
+    }
+  }
+}
