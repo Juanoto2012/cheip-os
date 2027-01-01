@@ -1,0 +1,88 @@
+# Cheip OS kernel for the Xiaomi Redmi Note 8 (ginkgo, SM6125).
+# Base: sm61x5-mainline/linux v7.2.3-r2 (Linux 7.2.3 stable for Snapdragon
+# SM6115/SM6125, the postmarketOS SM61x5 kernel) with the config fragment
+# and the numbered patches in devices/xiaomi-ginkgo/kernel/ (copied next to
+# this file by build.sh). Runs on the Redmi Note 8T (willow) and Redmi Note 8
+# (ginkgo) with the same SoC support.
+maintainer="Juanoto2012 <Juanoto2012@users.noreply.github.com>"
+pkgname=linux-xiaomi-ginkgo
+pkgver=7.2.3
+pkgrel=1
+pkgdesc="Mainline Linux 7.2.3 for Xiaomi Redmi Note 8 (SM6125) with display, touch, Wi-Fi and Waydroid support"
+arch="aarch64"
+_carch="arm64"
+url="https://codeberg.org/sm61x5-mainline/linux"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+makedepends="
+	bash
+	bc
+	bison
+	clang
+	dtc
+	elfutils-dev
+	flex
+	gmp-dev
+	linux-headers
+	lld
+	llvm
+	mpc1-dev
+	mpfr-dev
+	openssl-dev
+	pahole
+	perl
+	postmarketos-installkernel
+	python3
+	rust
+	rust-bindgen
+	rust-src
+	xz
+	zstd
+"
+_config="config-xiaomi-ginkgo.fragment"
+_baseconfig="config-nura-qcom-sm61x5.$arch"
+_tag="$pkgver-r2"
+source="
+	$pkgname-v$_tag.tar.gz::https://codeberg.org/sm61x5-mainline/linux/archive/v$_tag.tar.gz
+	$_baseconfig
+	$_config
+	0001-drm-msm-dpu-sm6125-video-mode-panel.patch
+	0002-soc-qcom-pd-mapper-add-sm6125.patch
+	0003-ath10k-wcn3990-wlan-hl3x-fixes.patch
+	0004-drm-panel-add-xiaomi-ginkgo-tianma.patch
+	0005-drm-panel-add-huaxing-ft8719-for-xiaomi-ginkgo.patch
+	0006-input-touchscreen-add-novatek-nt36xxx-spi.patch
+	0007-power-supply-add-qcom-pmi632-qg.patch
+	0008-arm64-dts-qcom-sm6125-add-modem-adsp-wifi-and-cpufreq.patch
+	0009-arm64-dts-qcom-ginkgo-enable-display-touch-gpu-battery.patch
+"
+builddir="$srcdir/linux"
+
+prepare() {
+	default_prepare
+	# PostmarketOS SM61x5 config + the Cheip OS fragment (Waydroid, display,
+	# touch, battery, GPU, CPU frequency, Wi-Fi).
+	cp "$srcdir/$_baseconfig" .config
+	scripts/kconfig/merge_config.sh -m -O . .config "$srcdir/$_config"
+	make ARCH="$_carch" LLVM=1 olddefconfig
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 KBUILD_BUILD_VERSION="$((pkgrel + 1))-xiaomi-ginkgo"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+	make zinstall modules_install dtbs_install \
+		ARCH="$_carch" LLVM=1 \
+		INSTALL_PATH="$pkgdir"/boot \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/xiaomi-ginkgo/kernel.release
+}
+
+sha512sums="SKIP"

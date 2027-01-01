@@ -1,0 +1,30 @@
+# Maintainer: Juanoto2012 <Juanoto2012@users.noreply.github.com>
+pkgname=cheip-device-xiaomi-ginkgo
+pkgver=0.2.0
+pkgrel=0
+pkgdesc="Cheip OS on the Xiaomi Redmi Note 8: display, touch, Wi-Fi, battery, modem, Waydroid, zram, openssh"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell postmarketos-ui-cheip waydroid zram-init openssh rmtfs tqftpserv qrtr e2fsprogs-extra iio-sensor-proxy iio-sensor-proxy-openrc linux-firmware-ath10k linux-firmware-qcom"
+install="$pkgname.post-install $pkgname.post-upgrade"
+source="shell.env cheip-shell.confd 91-cheip-ginkgo.rules ginkgo-firmware ginkgo-firmware.initd ginkgo-tqftpserv.initd ginkgo-rmtfs.initd ginkgo-modem.initd"
+options="!check"
+
+package() {
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm644 "$srcdir"/cheip-shell.confd "$pkgdir"/etc/conf.d/cheip-shell
+	install -Dm644 "$srcdir"/91-cheip-ginkgo.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-ginkgo.rules
+	# Phone firmware extraction (read-only from the stock partitions, no blobs).
+	install -Dm755 "$srcdir"/ginkgo-firmware "$pkgdir"/usr/libexec/cheip/ginkgo-firmware
+	install -Dm755 "$srcdir"/ginkgo-firmware.initd "$pkgdir"/etc/init.d/ginkgo-firmware
+	install -Dm755 "$srcdir"/ginkgo-tqftpserv.initd "$pkgdir"/etc/init.d/ginkgo-tqftpserv
+	install -Dm755 "$srcdir"/ginkgo-rmtfs.initd "$pkgdir"/etc/init.d/ginkgo-rmtfs
+	install -Dm755 "$srcdir"/ginkgo-modem.initd "$pkgdir"/etc/init.d/ginkgo-modem
+	mkdir -p "$pkgdir"/etc/runlevels/default
+	for s in ginkgo-firmware ginkgo-tqftpserv ginkgo-rmtfs ginkgo-modem; do
+		ln -sf "/etc/init.d/$s" "$pkgdir"/etc/runlevels/default/$s
+	done
+}
+
+sha512sums="SKIP"

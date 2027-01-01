@@ -1,0 +1,99 @@
+{
+  "_": "Install steps for the Xiaomi Redmi Note 8 (ginkgo). The bootloader starts the boot image directly; Cheip OS goes to userdata. Android is replaced.",
+  "methods": {
+    "fastboot": {
+      "name": {
+        "en": "Install to the internal memory (fastboot)",
+        "it": "Installa nella memoria interna (fastboot)"
+      },
+      "summary": {
+        "en": "Replaces Android. The boot image goes to boot and Cheip OS to the userdata partition. Keep the stock MIUI fastboot ROM and the stock partitions (modem, vendor, persist) untouched: the port reads its firmware from them.",
+        "it": "Sostituisce Android. L'immagine di boot va nella partizione boot, Cheip OS nella partizione userdata. Tieni la ROM fastboot MIUI stock e non toccare le partizioni stock (modem, vendor, persist): la porta legge da loro le sue firmware."
+      },
+      "requirements": {
+        "en": [
+          "Xiaomi Redmi Note 8 (ginkgo). Not the Redmi Note 8T (willow)",
+          "The bootloader unlocked with Mi Unlock",
+          "A USB data cable and fastboot on the computer",
+          "Battery charged to at least 50%",
+          "A backup: everything on the phone is erased",
+          "The stock vbmeta.img from a MIUI fastboot ROM (to disable verified boot)"
+        ],
+        "it": [
+          "Xiaomi Redmi Note 8 (ginkgo). Non il Redmi Note 8T (willow)",
+          "Bootloader sbloccato con Mi Unlock",
+          "Un cavo USB dati e fastboot sul computer",
+          "Batteria carica almeno al 50%",
+          "Un backup: tutto quello che c'è sul telefono viene cancellato",
+          "Il vbmeta.img stock di una ROM fastboot MIUI (per disattivare il verified boot)"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Start fastboot",
+            "it": "Avvia fastboot"
+          },
+          "body": {
+            "en": "With the phone off, hold Volume Down + Power until FASTBOOT appears. Connect the cable.",
+            "it": "A telefono spento, tieni premuti Volume Giù + Accensione finché compare FASTBOOT. Collega il cavo."
+          }
+        },
+        {
+          "title": {
+            "en": "Disable verified boot and the overlays",
+            "it": "Disattiva verified boot e gli overlay"
+          },
+          "body": {
+            "en": "fastboot --disable-verification flash vbmeta vbmeta.img (stock file). Then make an empty dtbo: dd if=/dev/zero of=dtbo-empty.img bs=1M count=24, fastboot flash dtbo dtbo-empty.img, fastboot erase misc. Without the empty dtbo the Xiaomi bootloader applies Android overlays to the mainline DTB and returns to fastboot.",
+            "it": "fastboot --disable-verification flash vbmeta vbmeta.img (file stock). Poi crea un dtbo vuoto: dd if=/dev/zero of=dtbo-empty.img bs=1M count=24, fastboot flash dtbo dtbo-empty.img, fastboot erase misc. Senza il dtbo vuoto il bootloader Xiaomi applica gli overlay Android al DTB mainline e torna in fastboot."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the boot image",
+            "it": "Scrivi l'immagine di boot"
+          },
+          "body": {
+            "en": "fastboot flash boot boot.img. Never write to the modem, persist or bootloader partitions. For a Huaxing panel phone, flash the boot image built with deviceinfo_dtb=qcom/sm6125-xiaomi-ginkgo-huaxing.",
+            "it": "fastboot flash boot boot.img. Non scrivere mai nelle partizioni modem, persist o bootloader. Per un telefono con pannello Huaxing, flasha l'immagine di boot costruita con deviceinfo_dtb=qcom/sm6125-xiaomi-ginkgo-huaxing."
+          }
+        },
+        {
+          "title": {
+            "en": "Write Cheip OS to userdata",
+            "it": "Scrivi Cheip OS in userdata"
+          },
+          "body": {
+            "en": "fastboot flash userdata xiaomi-ginkgo.img. A few minutes. Do not write to any other partition.",
+            "it": "fastboot flash userdata xiaomi-ginkgo.img. Qualche minuto. Non scrivere in nessun'altra partizione."
+          }
+        },
+        {
+          "title": {
+            "en": "Restart and wait for the firmware extraction",
+            "it": "Riavvia e attendi l'estrazione delle firmware"
+          },
+          "body": {
+            "en": "fastboot reboot. On first boot the ginkgo-firmware service copies the phone's own firmware (modem, ADSP, Wi-Fi, touch) from the stock partitions. Touch and Wi-Fi come up after this first boot: restart once more (reboot) when SSH answers on 172.16.42.1.",
+            "it": "fastboot reboot. Al primo avvio il servizio ginkgo-firmware copia le firmware del telefono (modem, ADSP, Wi-Fi, touch) dalle partizioni stock. Tocca schermo e Wi-Fi si attivano dopo questo primo avvio: riavvia ancora una volta quando SSH risponde su 172.16.42.1."
+          }
+        }
+      ],
+      "flash": [
+        {
+          "partition": "boot",
+          "file": "boot.img"
+        },
+        {
+          "partition": "userdata",
+          "file": "xiaomi-ginkgo.img"
+        }
+      ],
+      "revert": {
+        "en": "Start fastboot (Volume Down + Power) and flash a stock MIUI fastboot ROM.",
+        "it": "Avvia fastboot (Volume Giù + Accensione) e installa una ROM fastboot MIUI stock."
+      }
+    }
+  }
+}

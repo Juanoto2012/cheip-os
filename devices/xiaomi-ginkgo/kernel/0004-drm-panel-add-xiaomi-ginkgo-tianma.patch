@@ -1,0 +1,289 @@
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+index 3eac4d0..53c3036 100644
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -633,6 +633,17 @@ config DRM_PANEL_NOVATEK_NT36672A
+ 	  around the Novatek NT36672A display controller, such as some
+ 	  Tianma panels used in a few Xiaomi Poco F1 mobile phones.
+ 
++config DRM_PANEL_XIAOMI_GINKGO_TIANMA
++	tristate "Xiaomi Redmi Note 8 (ginkgo) Tianma NT36672A panel"
++	depends on OF
++	depends on DRM_MIPI_DSI
++	depends on BACKLIGHT_CLASS_DEVICE
++	help
++	  Say Y here if you want to enable support for the Tianma NT36672A
++	  1080x2340 video mode panel with DCS backlight control, found on
++	  the Xiaomi Redmi Note 8 (ginkgo). The panel shares its reset line
++	  with the Novatek NT36672A SPI touch controller.
++
+ config DRM_PANEL_NOVATEK_NT36672E
+ 	tristate "Novatek NT36672E DSI panel"
+ 	depends on GPIOLIB
+diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+index c2c5cf8..7b31d0e 100644
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -61,6 +61,7 @@ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35560) += panel-novatek-nt35560.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT35950) += panel-novatek-nt35950.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36523) += panel-novatek-nt36523.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36672A) += panel-novatek-nt36672a.o
++obj-$(CONFIG_DRM_PANEL_XIAOMI_GINKGO_TIANMA) += panel-xiaomi-ginkgo-tianma.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT36672E) += panel-novatek-nt36672e.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT37700F) += panel-novatek-nt37700f.o
+ obj-$(CONFIG_DRM_PANEL_NOVATEK_NT37801) += panel-novatek-nt37801.o
+diff --git a/drivers/gpu/drm/panel/panel-xiaomi-ginkgo-tianma.c b/drivers/gpu/drm/panel/panel-xiaomi-ginkgo-tianma.c
+new file mode 100644
+index 0000000..bf67423
+--- /dev/null
++++ b/drivers/gpu/drm/panel/panel-xiaomi-ginkgo-tianma.c
+@@ -0,0 +1,249 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Tianma NT36672A 1080x2340 video-mode panel of the Xiaomi Redmi Note 8 (ginkgo)
++ * and Redmi Note 8 (ginkgo).
++ *
++ * Timings and init sequence from downstream dsi-panel-nt36672a-tianma-fhd-video.dtsi.
++ *
++ * The panel is an in-cell TDDI: the NT36672A touch controller shares reset and
++ * analog rails with the display. Toggling the reset GPIO or sending sleep-in (0x10)
++ * kills the touch firmware that nt36xxx downloaded at boot, so this driver:
++ *  - takes over the panel the bootloader already lit (no reset on first enable),
++ *  - blanks with display-off (0x28) + brightness 0 and unblanks with 0x29,
++ *  - never powers the rails down.
++ * Backlight is DCS-controlled (downstream bl_ctrl_dcs): one 8-bit 0x51 byte.
++ */
++
++#include <linux/backlight.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/module.h>
++#include <linux/of.h>
++
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++#include <drm/drm_probe_helper.h>
++
++#include <video/mipi_display.h>
++
++#define GINKGO_BL_MAX	255
++#define GINKGO_BL_DEF	184
++
++struct ginkgo_panel {
++	struct drm_panel panel;
++	struct mipi_dsi_device *dsi;
++	struct gpio_desc *reset_gpio;
++	bool inited;
++};
++
++static inline struct ginkgo_panel *to_ginkgo_panel(struct drm_panel *panel)
++{
++	return container_of(panel, struct ginkgo_panel, panel);
++}
++
++static int ginkgo_panel_init(struct ginkgo_panel *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x25);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x18, 0x96);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x05, 0x04);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x20);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x78, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x24);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x82, 0x13);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x84, 0x31);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x88, 0x13);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8a, 0x31);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8e, 0xe4);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x8f, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x90, 0x80);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x26);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xa9, 0x12);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xaa, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xae, 0x8a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xff, 0x10);
++	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 80);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x35, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x68, 0x04, 0x03);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x53, 0x2c);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x55, 0x00);
++	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
++
++	ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++
++	return dsi_ctx.accum_err;
++}
++
++static int ginkgo_panel_enable(struct drm_panel *panel)
++{
++	struct ginkgo_panel *ctx = to_ginkgo_panel(panel);
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++	int ret;
++
++	if (!ctx->inited) {
++		/* First enable: panel is already on from the bootloader; re-send init, no reset. */
++		ret = ginkgo_panel_init(ctx);
++		if (ret)
++			dev_err(panel->dev, "init sequence failed: %d\n", ret);
++		else
++			dev_info(panel->dev, "panel init complete\n");
++		ctx->inited = true;
++		return ret;
++	}
++
++	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 20);
++
++	return dsi_ctx.accum_err;
++}
++
++static int ginkgo_panel_disable(struct drm_panel *panel)
++{
++	struct ginkgo_panel *ctx = to_ginkgo_panel(panel);
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	/* 0x28 only: 0x10 / reset would also kill the in-cell touch controller. */
++	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 20);
++
++	return dsi_ctx.accum_err;
++}
++
++static const struct drm_display_mode ginkgo_mode = {
++	.clock = (1080 + 90 + 2 + 120) * (2340 + 10 + 3 + 8) * 60 / 1000,
++	.hdisplay = 1080,
++	.hsync_start = 1080 + 90,
++	.hsync_end = 1080 + 90 + 2,
++	.htotal = 1080 + 90 + 2 + 120,
++	.vdisplay = 2340,
++	.vsync_start = 2340 + 10,
++	.vsync_end = 2340 + 10 + 3,
++	.vtotal = 2340 + 10 + 3 + 8,
++	.width_mm = 67,
++	.height_mm = 145,
++	.type = DRM_MODE_TYPE_DRIVER,
++};
++
++static int ginkgo_panel_get_modes(struct drm_panel *panel,
++				  struct drm_connector *connector)
++{
++	return drm_connector_helper_get_modes_fixed(connector, &ginkgo_mode);
++}
++
++static const struct drm_panel_funcs ginkgo_panel_funcs = {
++	.enable = ginkgo_panel_enable,
++	.disable = ginkgo_panel_disable,
++	.get_modes = ginkgo_panel_get_modes,
++};
++
++static int ginkgo_bl_update_status(struct backlight_device *bl)
++{
++	struct mipi_dsi_device *dsi = bl_get_data(bl);
++	u8 brightness = backlight_get_brightness(bl);
++	int ret;
++
++	/* The panel takes a single 8-bit 0x51 value (downstream: 51 B8 normal, 51 FF HBM). */
++	dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++	ret = mipi_dsi_dcs_write(dsi, MIPI_DCS_SET_DISPLAY_BRIGHTNESS, &brightness, 1);
++
++	return ret < 0 ? ret : 0;
++}
++
++static const struct backlight_ops ginkgo_bl_ops = {
++	.update_status = ginkgo_bl_update_status,
++};
++
++static struct backlight_device *ginkgo_create_backlight(struct mipi_dsi_device *dsi)
++{
++	const struct backlight_properties props = {
++		.type = BACKLIGHT_RAW,
++		.brightness = GINKGO_BL_DEF,
++		.max_brightness = GINKGO_BL_MAX,
++	};
++
++	return devm_backlight_device_register(&dsi->dev, dev_name(&dsi->dev), &dsi->dev,
++					      dsi, &ginkgo_bl_ops, &props);
++}
++
++static int ginkgo_panel_probe(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	struct ginkgo_panel *ctx;
++	int ret;
++
++	ctx = devm_drm_panel_alloc(dev, struct ginkgo_panel, panel, &ginkgo_panel_funcs,
++				   DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(ctx))
++		return PTR_ERR(ctx);
++
++	/* Keep whatever level the bootloader left on the shared display/touch reset. */
++	ctx->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_ASIS);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio), "failed to get reset gpio\n");
++
++	ctx->dsi = dsi;
++	mipi_dsi_set_drvdata(dsi, ctx);
++
++	dsi->lanes = 4;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_CLOCK_NON_CONTINUOUS;
++
++	ctx->panel.prepare_prev_first = true;
++
++	ctx->panel.backlight = ginkgo_create_backlight(dsi);
++	if (IS_ERR(ctx->panel.backlight))
++		return dev_err_probe(dev, PTR_ERR(ctx->panel.backlight),
++				     "failed to create backlight\n");
++
++	drm_panel_add(&ctx->panel);
++
++	ret = mipi_dsi_attach(dsi);
++	if (ret < 0) {
++		dev_err_probe(dev, ret, "failed to attach to DSI host\n");
++		drm_panel_remove(&ctx->panel);
++		return ret;
++	}
++
++	return 0;
++}
++
++static void ginkgo_panel_remove(struct mipi_dsi_device *dsi)
++{
++	struct ginkgo_panel *ctx = mipi_dsi_get_drvdata(dsi);
++	int ret;
++
++	ret = mipi_dsi_detach(dsi);
++	if (ret < 0)
++		dev_err(&dsi->dev, "failed to detach from DSI host: %d\n", ret);
++
++	drm_panel_remove(&ctx->panel);
++}
++
++static const struct of_device_id ginkgo_panel_of_match[] = {
++	{ .compatible = "xiaomi,ginkgo-tianma-nt36672a" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, ginkgo_panel_of_match);
++
++static struct mipi_dsi_driver ginkgo_panel_driver = {
++	.probe = ginkgo_panel_probe,
++	.remove = ginkgo_panel_remove,
++	.driver = {
++		.name = "panel-xiaomi-ginkgo-tianma",
++		.of_match_table = ginkgo_panel_of_match,
++	},
++};
++module_mipi_dsi_driver(ginkgo_panel_driver);
++
++MODULE_DESCRIPTION("Tianma NT36672A panel driver for Xiaomi Redmi Note 8 (ginkgo)");
++MODULE_LICENSE("GPL");

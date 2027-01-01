@@ -1,0 +1,33 @@
+# Reference: <https://postmarketos.org/devicepkg>
+# Maintainer: Juanoto2012 <Juanoto2012@users.noreply.github.com>
+pkgname=device-xiaomi-ginkgo
+pkgdesc="Xiaomi Redmi Note 8 (SM6125)"
+pkgver=1
+pkgrel=1
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-xiaomi-ginkgo
+	mkbootimg
+	postmarketos-base
+	firmware-qcom-adreno-a610
+	linux-firmware-ath10k
+	msm-firmware-loader
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+"
+
+build() {
+	devicepkg_build "$startdir" "$pkgname"
+}
+
+package() {
+	devicepkg_package "$startdir" "$pkgname"
+}
+
+sha512sums="SKIP"

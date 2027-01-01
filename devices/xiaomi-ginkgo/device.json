@@ -1,0 +1,32 @@
+{
+  "name": "Xiaomi Redmi Note 8",
+  "codename": "xiaomi-ginkgo",
+  "arch": "aarch64",
+  "chip": "Snapdragon 665 (SM6125)",
+  "ram": "3/4 GB",
+  "pmos_device": "xiaomi-ginkgo",
+  "status": "port",
+  "maintainer": "Juanoto2012",
+  "works": [
+    "usb",
+    "storage"
+  ],
+  "missing": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "camera",
+    "modem",
+    "calls",
+    "sms",
+    "mobile-data",
+    "sensors",
+    "suspend",
+    "fingerprint"
+  ],
+  "install": "fastboot",
+  "notes": "SM6125 (Snapdragon 665), 3/4 GB RAM, Adreno 610 (Freedreno/Mesa on Wayland), 1080x2340 IPS LCD with DSI Tianma NT36672A or Huaxing FT8719 panels, eMMC + microSD, single boot partition (no A/B). Stable mainline Linux 7.2.3 from sm61x5-mainline/linux v7.2.3-r2 (SM6115/SM6125 tree) with the Cheip OS config fragment and patches in kernel/: DPU video-mode fixes, Novatek NT36xxx SPI touchscreen (QUP SE2, firmware from the phone's vendor partition), Tianma NT36672A and Huaxing FT8719 panel drivers (DCS backlight), PMI632 QG battery gauge, Kryo 260 OSM cpufreq, Adreno 610 GPU nodes, WCN3990 Wi-Fi with MPSS/ADSP remoteproc, pd-mapper and ath10k WLAN.HL.3.x fixes, plus Waydroid (Binder/binderfs, memfd, zram). Userspace: cheip-device-xiaomi-ginkgo extracts the phone's own firmware read-only at boot (no blobs in git), runs rmtfs/tqftpserv/modem OpenRC services, sets the Adreno 610 shell environment and enables Waydroid/zram/sshd. Halium is not used: it needs the Android vendor kernel and libhybris, which do not run the Cheip OS shell. Bring-up status: the build workflow only targets xiaomi-ginkgo; this stack follows the verified mainline bring-up on the same SoC (Redmi Note 8T) but display, touch, Wi-Fi, GPU, modem and sensors are not yet verified on a ginkgo phone. Audio, camera, calls/SMS, mobile data, sensors UI, suspend and fingerprint are still missing."
+}

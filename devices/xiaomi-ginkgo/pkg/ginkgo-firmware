@@ -1,0 +1,63 @@
+#!/bin/sh
+# Xiaomi Redmi Note 8 (ginkgo): copy the phone's OWN firmware (read-only) from
+# its Android partitions into /lib/firmware. Nothing proprietary ships in the
+# image; the modem, ADSP, Wi-Fi, GPU zap and touch firmware stay on the phone.
+# Sources: /dev/disk/by-partlabel/{modem,vendor}. Run as root or from boot.
+set -eu
+
+DEV=${GINKGO_PARTS:-/dev/disk/by-partlabel}
+FW=/lib/firmware
+QCOM=$FW/qcom/sm6125/xiaomi/ginkgo
+ATH=$FW/ath10k/WCN3990/hw1.0
+
+[ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
+mkdir -p "$QCOM" "$ATH"
+
+if [ -e "$QCOM/modem.mdt" ] && [ -e "$FW/novatek_ts_tianma_fw.bin" ] && [ -e "$ATH/board.bin" ]; then
+	exit 0
+fi
+
+M=$(mktemp -d)
+cleanup() {
+	umount "$M/modem" 2>/dev/null || true
+	rm -rf "$M"
+}
+trap cleanup EXIT
+
+# modem partition (vfat): modem, ADSP and WLAN DSP images + board calibration
+if [ -b "$DEV/modem" ]; then
+	mkdir -p "$M/modem"
+	if mount -o ro "$DEV/modem" "$M/modem" 2>/dev/null; then
+		for f in modem.mdt adsp.mdt; do
+			[ -f "$M/modem/image/$f" ] && cp "$M/modem/image/$f" "$QCOM/"
+		done
+		cp "$M/modem/image/"modem.b* "$QCOM/" 2>/dev/null || true
+		cp "$M/modem/image/"adsp.b* "$QCOM/" 2>/dev/null || true
+		if [ -f "$M/modem/image/wlanmdsp.mbn" ]; then
+			cp "$M/modem/image/wlanmdsp.mbn" "$ATH/"
+			cp "$M/modem/image/wlanmdsp.mbn" "$QCOM/"
+		fi
+		# Redmi Note 8 (ginkgo): bdf_c3j.bin. The 8T (willow) uses bdf_c3x.bin.
+		for b in bdf_c3j.bin bdf_c3x.bin; do
+			if [ -f "$M/modem/image/$b" ]; then
+				cp "$M/modem/image/$b" "$ATH/board.bin"
+				break
+			fi
+		done
+		umount "$M/modem"
+	fi
+fi
+
+# vendor partition (ext4, read with debugfs): GPU zap and touch firmware
+if [ -b "$DEV/vendor" ] && command -v debugfs >/dev/null 2>&1; then
+	for f in a610_zap.mdt a610_zap.b00 a610_zap.b01 a610_zap.b02; do
+		debugfs -R "dump /firmware/$f $QCOM/$f" "$DEV/vendor" >/dev/null 2>&1 || true
+	done
+	debugfs -R "dump /firmware/novatek_ts_tianma_fw.bin $FW/novatek_ts_tianma_fw.bin" \
+		"$DEV/vendor" >/dev/null 2>&1 || true
+	debugfs -R "dump /firmware/novatek_ts_ebbg_fw.bin $FW/novatek_ts_ebbg_fw.bin" \
+		"$DEV/vendor" >/dev/null 2>&1 || true
+fi
+
+chmod 644 "$QCOM"/* "$ATH"/board.bin "$FW"/novatek_ts_*_fw.bin 2>/dev/null || true
+exit 0
