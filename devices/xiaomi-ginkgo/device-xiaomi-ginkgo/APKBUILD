@@ -12,6 +12,9 @@ depends="
 	linux-xiaomi-ginkgo
 	mkbootimg
 	postmarketos-base
+	firmware-qcom-adreno-a610
+	linux-firmware-ath10k
+	msm-firmware-loader
 "
 makedepends="devicepkg-dev"
 source="

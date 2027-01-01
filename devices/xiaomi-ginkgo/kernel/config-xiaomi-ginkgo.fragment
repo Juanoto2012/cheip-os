@@ -20,6 +20,8 @@ CONFIG_NET_NS=y
 CONFIG_USER_NS=y
 CONFIG_PSI=y
 CONFIG_FANOTIFY=y
+# Waydroid: RT group scheduling must be off (postmarketOS Waydroid requirement)
+# CONFIG_RT_GROUP_SCHED is not set
 CONFIG_INOTIFY_USER=y
 
 # --- Display: 1080x2340 DSI, Tianma NT36672A and Huaxing FT8719 ---
