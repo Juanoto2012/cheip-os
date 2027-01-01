@@ -7,7 +7,7 @@
 maintainer="Juanoto2012 <Juanoto2012@users.noreply.github.com>"
 pkgname=linux-xiaomi-ginkgo
 pkgver=7.2.3
-pkgrel=1
+pkgrel=2
 pkgdesc="Mainline Linux 7.2.3 for Xiaomi Redmi Note 8 (SM6125) with display, touch, Wi-Fi and Waydroid support"
 arch="aarch64"
 _carch="arm64"
@@ -55,6 +55,7 @@ source="
 	0007-power-supply-add-qcom-pmi632-qg.patch
 	0008-arm64-dts-qcom-sm6125-add-modem-adsp-wifi-and-cpufreq.patch
 	0009-arm64-dts-qcom-ginkgo-enable-display-touch-gpu-battery.patch
+	0010-backlight-add-ktd3136-lm3697.patch
 "
 builddir="$srcdir/linux"
 

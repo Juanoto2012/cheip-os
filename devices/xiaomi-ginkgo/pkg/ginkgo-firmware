@@ -13,7 +13,17 @@ ATH=$FW/ath10k/WCN3990/hw1.0
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
 mkdir -p "$QCOM" "$ATH"
 
-if [ -e "$QCOM/modem.mdt" ] && [ -e "$FW/novatek_ts_tianma_fw.bin" ] && [ -e "$ATH/board.bin" ]; then
+need_modem=0
+for f in "$QCOM/modem.mdt" "$QCOM/adsp.mdt" "$ATH/wlanmdsp.mbn" "$ATH/board.bin"; do
+	[ -e "$f" ] || need_modem=1
+done
+
+need_vendor=0
+for f in "$QCOM/a610_zap.mdt" "$QCOM/a610_zap.b00" "$QCOM/a610_zap.b01" "$QCOM/a610_zap.b02" "$FW/novatek_ts_tianma_fw.bin"; do
+	[ -e "$f" ] || need_vendor=1
+done
+
+if [ "$need_modem" = 0 ] && [ "$need_vendor" = 0 ]; then
 	exit 0
 fi
 
@@ -25,7 +35,7 @@ cleanup() {
 trap cleanup EXIT
 
 # modem partition (vfat): modem, ADSP and WLAN DSP images + board calibration
-if [ -b "$DEV/modem" ]; then
+if [ "$need_modem" = 1 ] && [ -b "$DEV/modem" ]; then
 	mkdir -p "$M/modem"
 	if mount -o ro "$DEV/modem" "$M/modem" 2>/dev/null; then
 		for f in modem.mdt adsp.mdt; do
@@ -49,13 +59,13 @@ if [ -b "$DEV/modem" ]; then
 fi
 
 # vendor partition (ext4, read with debugfs): GPU zap and touch firmware
-if [ -b "$DEV/vendor" ] && command -v debugfs >/dev/null 2>&1; then
+if [ "$need_vendor" = 1 ] && [ -b "$DEV/vendor" ] && command -v debugfs >/dev/null 2>&1; then
 	for f in a610_zap.mdt a610_zap.b00 a610_zap.b01 a610_zap.b02; do
-		debugfs -R "dump /firmware/$f $QCOM/$f" "$DEV/vendor" >/dev/null 2>&1 || true
+		[ -e "$QCOM/$f" ] || debugfs -R "dump /firmware/$f $QCOM/$f" "$DEV/vendor" >/dev/null 2>&1 || true
 	done
-	debugfs -R "dump /firmware/novatek_ts_tianma_fw.bin $FW/novatek_ts_tianma_fw.bin" \
+	[ -e "$FW/novatek_ts_tianma_fw.bin" ] || debugfs -R "dump /firmware/novatek_ts_tianma_fw.bin $FW/novatek_ts_tianma_fw.bin" \
 		"$DEV/vendor" >/dev/null 2>&1 || true
-	debugfs -R "dump /firmware/novatek_ts_ebbg_fw.bin $FW/novatek_ts_ebbg_fw.bin" \
+	[ -e "$FW/novatek_ts_ebbg_fw.bin" ] || debugfs -R "dump /firmware/novatek_ts_ebbg_fw.bin $FW/novatek_ts_ebbg_fw.bin" \
 		"$DEV/vendor" >/dev/null 2>&1 || true
 fi
 

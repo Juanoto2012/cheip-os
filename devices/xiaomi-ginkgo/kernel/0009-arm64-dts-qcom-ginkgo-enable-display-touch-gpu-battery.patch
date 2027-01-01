@@ -30,7 +30,7 @@ diff --git a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi b/arch/ar
 index 59042a5..3f9b8e4 100644
 --- a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo-common.dtsi
-@@ -369,3 +369,69 @@ &usb3 {
+@@ -369,3 +369,87 @@ &usb3 {
  &usb_dwc3_hs {
  	remote-endpoint = <&pmi632_hs_in>;
  };
@@ -49,6 +49,24 @@ index 59042a5..3f9b8e4 100644
 +
 +&gpu {
 +	status = "okay";
++
++	zap-shader {
++		firmware-name = "qcom/sm6125/xiaomi/ginkgo/a610_zap.mdt";
++	};
++};
++
++&i2c1 {
++	/delete-property/ dmas;
++	/delete-property/ dma-names;
++	clock-frequency = <400000>;
++	status = "okay";
++
++	backlight@36 {
++		compatible = "kinetic,ktd3136";
++		reg = <0x36>;
++		enable-gpios = <&pmi632_gpios 6 GPIO_ACTIVE_HIGH>;
++		default-brightness = <1024>;
++	};
 +};
 +
 +&gpucc {

@@ -72,12 +72,14 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`). The UART is
   [`kernel/config-xiaomi-ginkgo.fragment`](kernel/config-xiaomi-ginkgo.fragment).
 - [`kernel/*.patch`](kernel): numbered patches:
   - `0001`: DPU video-mode fixes for the SM6125 (no INTF programmable fetch,
-    pclk from `mode->clock`).
+    pclk from `mode->clock`, `clk_inefficiency_factor=218`, and no
+    `dsi_sw_reset()` from `dsi_err_worker` during video-mode scanout).
   - `0002`: `qcom,sm6125` compatible for `qcom_pd_mapper` (PD map for
     Wi-Fi/modem).
   - `0003`: WCN3990 `ath10k` fixes for the `WLAN.HL.3.x` firmware shipped by
     the phone (single-antenna chain mask, delayed STA vdev start, thermal
-    quiet off).
+    quiet off, and the empty-CAL `QMI_WLFW_INITIATE_CAL_DOWNLOAD_IND_V01`
+    handshake gated on `xiaomi,ginkgo`).
   - `0004`: Tianma NT36672A 1080×2340 panel driver for ginkgo
     (`xiaomi,ginkgo-tianma-nt36672a`) with DCS 0x51 backlight and a
     touch-safe (no reset, no sleep-in) power sequence.
@@ -88,8 +90,13 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`). The UART is
     capacity).
   - `0008`: SM6125 SoC nodes: modem (MPSS) and ADSP remoteprocs, WCN3990
     Wi-Fi, rmtfs memory, smp2p and Kryo 260 OSM cpufreq.
-  - `0009`: ginkgo board: MDSS/DSI display, touch on SPI2, GPU (Adreno 610),
-    PMI632 QG gauge, and the `sm6125-xiaomi-ginkgo-huaxing.dtb` variant.
+  - `0009`: ginkgo board: MDSS/DSI display, KTD3136/LM3697 backlight on I2C1,
+    touch on SPI2, GPU (Adreno 610 with device-signed `a610_zap.mdt`
+    `firmware-name`), PMI632 QG gauge, and the
+    `sm6125-xiaomi-ginkgo-huaxing.dtb` variant.
+  - `0010`: Kinetic KTD3136 / KTD3137 and TI LM3697 I2C WLED backlight driver
+    (ported from `Huabin1010/ginkgo-mainline-linux`, including the LM3697
+    brightness register fix).
 - [`pkg/`](pkg): `cheip-device-xiaomi-ginkgo`, installed next to
   `postmarketos-ui-cheip`. It depends on `waydroid`, `zram-init`, `openssh`,
   `rmtfs`, `tqftpserv`, `qrtr`, `e2fsprogs-extra`, `iio-sensor-proxy`,
